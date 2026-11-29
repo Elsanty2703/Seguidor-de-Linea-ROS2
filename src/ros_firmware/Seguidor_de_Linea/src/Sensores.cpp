@@ -49,14 +49,6 @@ float Sensores_measure(Sensores* sensores) {
     }
     sensores->measuredValue = float(weightedSum) / float(totalWeight);
 
-    //Impresión de los valores de los sensores
-    Serial_print(0);
-    for (int i = 0; i < 6; i++) {
-        Serial_print(sensores->sensorValues[i]);
-    }
-    Serial_print(0);
-    Serial_print(sensores->measuredValue);
-
     return sensores->measuredValue;
 }
 

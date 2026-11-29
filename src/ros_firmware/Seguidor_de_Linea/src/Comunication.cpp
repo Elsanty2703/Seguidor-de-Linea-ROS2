@@ -1,14 +1,4 @@
-#include <Arduino.h>
 #include "Comunication.h"
-
-#include <micro_ros_platformio.h>
-
-#include <rcl/rcl.h>
-#include <rclc/rclc.h>
-#include <rclc/executor.h>
-
-#include <std_msgs/msg/int32.h>
-#include <std_msgs/msg/int32_multi_array.h>
 
 // ------------------------------
 // VARIABLES MICRO-ROS
@@ -17,7 +7,6 @@
 rcl_node_t node;
 rclc_support_t support;
 rcl_allocator_t allocator;
-rclc_executor_t executor;
 
 // ------------------------------
 // PUBLISHERS
@@ -33,14 +22,22 @@ rcl_publisher_t status_pub;
 
 std_msgs__msg__Int32MultiArray sensors_msg;
 std_msgs__msg__Int32MultiArray motor_vel_msg;
+
 std_msgs__msg__Int32 status_msg;
 
 // ------------------------------
-// DATOS
+// MEMORIA DE LOS MENSAJES
 // ------------------------------
 
 int32_t sensors_data[6] = {0};
 int32_t motor_vel_data[2] = {0};
+
+// ------------------------------
+// TEMPORIZACIÓN
+// ------------------------------
+
+unsigned long last_publish = 0;
+const unsigned long publish_interval = 100;
 
 // ------------------------------
 // INICIALIZACIÓN MICRO-ROS
@@ -72,18 +69,18 @@ void microROS_init() {
         &support
     );
 
-    // Configurar memoria de sensores
+    // Configurar mensaje de sensores
     sensors_msg.data.data = sensors_data;
     sensors_msg.data.size = 6;
     sensors_msg.data.capacity = 6;
 
-    // Configurar memoria de velocidades
+    // Configurar mensaje de velocidades
     motor_vel_msg.data.data = motor_vel_data;
     motor_vel_msg.data.size = 2;
     motor_vel_msg.data.capacity = 2;
 
     // --------------------------
-    // PUBLISHER SENSORES
+    // PUBLISHER SENSORS
     // --------------------------
 
     rclc_publisher_init_default(
@@ -98,7 +95,7 @@ void microROS_init() {
     );
 
     // --------------------------
-    // PUBLISHER VELOCIDADES
+    // PUBLISHER MOTOR VELOCITY
     // --------------------------
 
     rclc_publisher_init_default(
@@ -113,7 +110,7 @@ void microROS_init() {
     );
 
     // --------------------------
-    // PUBLISHER ESTADO
+    // PUBLISHER STATUS
     // --------------------------
 
     rclc_publisher_init_default(
@@ -126,76 +123,62 @@ void microROS_init() {
         ),
         "robot/status"
     );
-
-    Serial.println("Micro-ROS initialized");
 }
 
 // ------------------------------
-// PUBLICAR SENSORES
+// PUBLICAR INFORMACIÓN DEL ROBOT
 // ------------------------------
 
-void publish_sensors(int32_t data[6]) {
+void microROS_spin(Control* control,  Motor* motores, Sensores* sensores) {
 
-    for (int i = 0; i < 6; i++) {
-        sensors_data[i] = data[i];
+    // Publicar cada 50 ms (20 Hz)
+    if (millis() - last_publish < publish_interval) {
+        return;
     }
 
-    rcl_publish(
+    last_publish = millis();
+
+    // --------------------------
+    // SENSORES
+    // --------------------------
+
+    for (int i = 0; i < 6; i++) {
+        sensors_data[i] = sensores->sensorValues[i];
+    }
+
+    rcl_ret_t ret_sensors = rcl_publish(
         &sensors_pub,
         &sensors_msg,
         NULL
     );
-}
 
-// ------------------------------
-// PUBLICAR VELOCIDADES
-// ------------------------------
+    // --------------------------
+    // VELOCIDADES DE MOTORES
+    // --------------------------
 
-void publish_motor_vel(int32_t left, int32_t right) {
+    motor_vel_data[0] = motores[0].PWM;
+    motor_vel_data[1] = motores[1].PWM;
 
-    motor_vel_data[0] = left;
-    motor_vel_data[1] = right;
-
-    rcl_publish(
+    rcl_ret_t ret_motor_vel = rcl_publish(
         &motor_vel_pub,
         &motor_vel_msg,
         NULL
     );
-}
 
-// ------------------------------
-// PUBLICAR ESTADO
-// ------------------------------
+    // --------------------------
+    // ESTADO DEL ROBOT
+    // --------------------------
 
-void publish_status(int32_t status) {
+    status_msg.data = Control_getStart(control) ? 1 : 0;
 
-    status_msg.data = status;
-
-    rcl_publish(
+    rcl_ret_t ret_status = rcl_publish(
         &status_pub,
         &status_msg,
         NULL
     );
-}
 
-// ------------------------------
-// LOOP MICRO-ROS
-// ------------------------------
-
-void microROS_spin() {
-
-    rclc_executor_spin_some(
-        &executor,
-        RCL_MS_TO_NS(10)
-    );
-
-}
-
-// ------------------------------
-// SERIAL PRINT
-// ------------------------------
-
-void Serial_print(int message) {
-
-    Serial.println(message);
+    // Reservado para manejo de errores
+    (void)ret_sensors;
+    (void)ret_motor_vel;
+    (void)ret_status;
 }

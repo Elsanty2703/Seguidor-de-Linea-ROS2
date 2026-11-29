@@ -2,7 +2,6 @@
 #define MOTOR_H
 
 #include <Arduino.h>
-#include "Comunication.h"
 
 //Driver
 #define AIN1 23

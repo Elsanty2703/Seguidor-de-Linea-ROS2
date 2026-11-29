@@ -3,7 +3,6 @@
 
 #include <Arduino.h>
 #include "Sensores.h"
-#include "Comunication.h"
 
 //PID
 typedef enum {

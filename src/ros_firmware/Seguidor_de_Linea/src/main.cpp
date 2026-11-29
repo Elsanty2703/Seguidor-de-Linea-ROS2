@@ -66,6 +66,6 @@ void loop() {
     }
 
     SeguidorLinea_init(&control, motores, &sensores, &pid);
-    microROS_spin();
+    microROS_spin(&control, motores, &sensores);
     
 }

@@ -2,7 +2,6 @@
 #define SENSORES_H
 
 #include <Arduino.h>
-#include "Comunication.h"
 
 //Sensores IR
 #define IR_D2 33
