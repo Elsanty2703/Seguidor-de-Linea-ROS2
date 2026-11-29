@@ -52,11 +52,6 @@ void setup() {
 
   //Configuración del PID
   PID_init(&pid, Kp, Ki, Kd);
-
-  Control_setStby(&control, true);
-  Control_setStart(&control, true);
-  Control_setTime(&control);
-  setEnabled(&sensores, true);
   
 }
 

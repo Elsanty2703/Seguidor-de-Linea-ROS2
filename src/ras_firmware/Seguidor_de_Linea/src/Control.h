@@ -3,8 +3,8 @@
 
 #include <Arduino.h>
 
-#define START 19
-#define STOP 18
+#define START 18
+#define STOP 19
 #define STBY 13
 
 struct Control {
