@@ -1,17 +1,20 @@
+# Archivos del sistema
 .DS_Store
-.vscode
-log/*
-install/*
-build/*
 
-src/ros_topics/.DS_Store
-src/ros_topics/test
+# VS Code
+.vscode/
 
-src/ros_firmware/.DS_Store
-src/ros_firmware/Seguidor_de_Linea/.DS_Store
-src/ros_firmware/Seguidor_de_Linea/.vscode
-src/ros_firmware/Seguidor_de_Linea/.pio
-src/ros_firmware/Seguidor_de_Linea/include
-src/ros_firmware/Seguidor_de_Linea/lib
-src/ros_firmware/Seguidor_de_Linea/test
+# ROS 2
+/build/
+/install/
+/log/
+
+# ROS 2 packages
+src/ros_topics/test/
+
+# Firmware ESP32 - PlatformIO
+src/ros_firmware/Seguidor_de_Linea/.pio/
+src/ros_firmware/Seguidor_de_Linea/.vscode/
+
+# Archivos innecesarios
 src/ros_firmware/Seguidor_de_Linea/src.code-workspace
