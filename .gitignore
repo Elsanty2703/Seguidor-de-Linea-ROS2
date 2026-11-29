@@ -1,8 +1,8 @@
 .DS_Store
 .vscode
-log/
-install/
-build/
+log/*
+install/*
+build/*
 
 src/ros_topics/.DS_Store
 src/ros_topics/test
