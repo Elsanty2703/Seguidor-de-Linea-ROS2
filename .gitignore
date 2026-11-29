@@ -1,5 +1,8 @@
-.vscode/
 .DS_Store
-node_modules/
-.env
-*.log
+.vscode
+
+src/ros_topics/.DS_Store
+
+src/ros_firmware/.DS_Store
+src/ros_firmware/Seguidor_de_Linea/.DS_Store
+src/ros_firmware/Seguidor_de_Linea/.vscode
