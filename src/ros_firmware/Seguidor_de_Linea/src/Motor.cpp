@@ -6,9 +6,9 @@ void MotorA_init(Motor* motor) {
     digitalWrite(AIN1, LOW);
     pinMode(AIN2, OUTPUT);
     digitalWrite(AIN2, LOW);
-    ledcAttach(PWMA, 20000, 8);
-    ledcWrite(PWMA, 0);
-
+    ledcSetup(0, 20000, 8);
+    ledcAttachPin(PWMA, 0);
+    ledcWrite(0, 0);
     motor->id = MOTOR_A;
     motor->PWM = 0;
 }
@@ -19,9 +19,9 @@ void MotorB_init(Motor* motor) {
     digitalWrite(BIN1, LOW);
     pinMode(BIN2, OUTPUT);
     digitalWrite(BIN2, LOW);
-    ledcAttach(PWMB, 20000, 8);
-    ledcWrite(PWMB, 0);
-
+    ledcSetup(1, 20000, 8);
+    ledcAttachPin(PWMB, 1);
+    ledcWrite(1, 0);
     motor->id = MOTOR_B;
     motor->PWM = 0;
 }
@@ -31,11 +31,11 @@ void Motor_Stop(Motor* motor) {
     if (motor->id == MOTOR_A) {
         digitalWrite(AIN1, HIGH);
         digitalWrite(AIN2, HIGH);
-        ledcWrite(PWMA, 0);
+        ledcWrite(0, 0);
     } else if (motor->id == MOTOR_B) {
         digitalWrite(BIN1, HIGH);
         digitalWrite(BIN2, HIGH);
-        ledcWrite(PWMB, 0);
+        ledcWrite(1, 0);
     }
 }
 
@@ -52,7 +52,7 @@ void Motor_setPWM(Motor* motor, int PWM) {
             digitalWrite(AIN2, HIGH);
             PWM = -PWM; // Convertir a positivo para el duty cycle
         }
-        ledcWrite(PWMA, PWM);
+        ledcWrite(0, PWM);
 
     } else if (motor->id == MOTOR_B) {
         if(PWM >= 0){
@@ -63,6 +63,6 @@ void Motor_setPWM(Motor* motor, int PWM) {
             digitalWrite(BIN2, LOW);
             PWM = -PWM; // Convertir a positivo para el duty cycle
         }
-        ledcWrite(PWMB, PWM);
+        ledcWrite(1, PWM);
     }
 }
