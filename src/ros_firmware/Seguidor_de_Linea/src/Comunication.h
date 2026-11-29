@@ -1,10 +1,15 @@
-#ifndef COMUNICATION_H  // 1. Guarda de inclusión: evita que el archivo se compile dos veces
+#ifndef COMUNICATION_H
 #define COMUNICATION_H
 
 #include <Arduino.h>
 
-bool Wifi_init();
+void microROS_init();
+void microROS_loop();
+
+void publish_sensors(int32_t data[6]);
+void publish_motor_vel(int32_t A, int32_t B);
+void publish_status(int32_t status);
 
 void Serial_print(int message);
 
-#endif // COMUNICATION_H (Cierre de la guarda de inclusión)
+#endif

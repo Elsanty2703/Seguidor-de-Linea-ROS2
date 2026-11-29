@@ -33,44 +33,39 @@ bool valor = false;
 
 void setup() {
 
-  //Configuración de las variables de control
-  Control_init(&control, Ts, velBase);
+    // Configuración de las variables de control
+    Control_init(&control, Ts, velBase);
 
-  //Configuración del wifi
-  if(!Wifi_init()){
-    Serial_print(0);
-  } else {
-    Serial_print(1);
-  }
+    // Inicializar micro-ROS
+    microROS_init();
 
-  //Configuración de los motores
-  MotorA_init(&motores[0]);
-  MotorB_init(&motores[1]);
+    // Configuración de los motores
+    MotorA_init(&motores[0]);
+    MotorB_init(&motores[1]);
 
-  //Configuración de los sensores
-  Sensores_init(&sensores, D2, D3, D4, D5, D6, D7);
+    // Configuración de los sensores
+    Sensores_init(&sensores, D2, D3, D4, D5, D6, D7);
 
-  //Configuración del PID
-  PID_init(&pid, Kp, Ki, Kd);
-  
+    // Configuración del PID
+    PID_init(&pid, Kp, Ki, Kd);
 }
 
 void loop() {
 
-  if(digitalRead(STOP) == HIGH) {
-    Control_setStby(&control, false);
-    Control_setStart(&control, false);
-    PID_setEnabled(&pid, false);
-    setEnabled(&sensores, false);
+    if(digitalRead(STOP) == HIGH) {
+        Control_setStby(&control, false);
+        Control_setStart(&control, false);
+        PID_setEnabled(&pid, false);
+        setEnabled(&sensores, false);
 
-  } else if(digitalRead(START) == HIGH) {
-    Control_setStby(&control, true);
-    Control_setStart(&control, true);
-    Control_setTime(&control);
-    setEnabled(&sensores, true);
+    } else if(digitalRead(START) == HIGH) {
+        Control_setStby(&control, true);
+        Control_setStart(&control, true);
+        Control_setTime(&control);
+        setEnabled(&sensores, true);
+    }
 
-  }
-
-  SeguidorLinea_init(&control, motores, &sensores, &pid);
-
+    SeguidorLinea_init(&control, motores, &sensores, &pid);
+    microROS_spin();
+    
 }
