@@ -1,15 +1,18 @@
-PROYECTO: ROBOT SEGUIDOR DE LÍNEA CON ESP32 Resumen general de
-componentes, conexiones, arquitectura y programación Fecha: 23 de
-noviembre de 2026
+PROYECTO: ROBOT SEGUIDOR DE LÍNEA CON ESP32
+Resumen general de componentes, conexiones, arquitectura y programación
+Fecha de actualización: 29 de noviembre de 2026
+(versión anterior: 23 de noviembre de 2026)
 
-============================================================ 1. OBJETIVO
-GENERAL ============================================================
+
+============================================================
+1. OBJETIVO GENERAL
+============================================================
 
 Desarrollar un robot móvil seguidor de línea que utilice un ESP32 como
 controlador principal, seis sensores infrarrojos analógicos para
 detectar la trayectoria, un driver TB6612FNG para controlar dos motores
-DC y un receptor RF YK04 para iniciar el funcionamiento mediante un
-control remoto.
+DC y un receptor RF YK04 para iniciar y detener el funcionamiento
+mediante un control remoto.
 
 La arquitectura prevista contempla comunicación Wi-Fi con un computador
 que ejecute ROS 2. El ESP32 se encarga del control de bajo nivel:
@@ -19,78 +22,143 @@ motores. La integración con ROS 2 se plantea mediante micro-ROS.
 IMPORTANTE: la integración ROS 2/micro-ROS todavía es una etapa
 prevista; no se debe considerar implementada hasta probarla.
 
-============================================================ 2.
-COMPONENTES DEL PROYECTO
+1.1. ESTADO ACTUAL (29 de noviembre de 2026)
+
+Actualizado y probado con el diseño de la baquela (PCB):
+
+- Mapa de pines de la baquela (sección 3): sensores, TB6612FNG, entradas
+  START/STOP y salida IR.
+- Lectura de los seis sensores QRE1113 (ADC1) y cálculo de la posición
+  de la línea por promedio ponderado.
+- Control de los dos motores con el TB6612FNG: dirección, PWM a 20 kHz
+  y 8 bits, freno, y STBY en GPIO13.
+- Arranque y parada del robot mediante START (GPIO18) y STOP (GPIO19).
+
+Implementado en el firmware, pero incompleto:
+
+- PID: todavía no realiza el cálculo; PID_calculate() asigna una salida
+  de cero. Por ahora ambos motores reciben la velocidad base y el robot
+  no corrige su trayectoria. Ganancias provisionales: Kp = 1.0,
+  Ki = 0.0, Kd = 0.0.
+- Wi-Fi: sí existe una rutina de conexión (Wifi_init()), pero no hay
+  integración micro-ROS/ROS 2.
+
+Pendiente: calibración y normalización de sensores, manejo de línea
+perdida, implementación y sintonía del PID, micro-ROS/ROS 2 y pruebas de
+pérdida de señal y parada segura (secciones 12 y 13).
+
+
+============================================================
+2. COMPONENTES DEL PROYECTO
 ============================================================
 
-2.1. Controlador - Placa: ESP32-DevKitC V4. - Módulo esperado:
-ESP32-WROOM-32 (ESP32 clásico). - Función: leer sensores, ejecutar el
-algoritmo de seguimiento, generar señales de dirección y PWM para los
-motores, leer el control remoto y gestionar la comunicación Wi-Fi. -
-Entorno de programación: Arduino framework / C++ (por ejemplo,
-PlatformIO o Arduino IDE).
+2.1. Controlador
 
-2.2. Sensores de línea - Arreglo: QRE1113 de ocho canales. - Tipo de
-salida indicado por el usuario: ocho salidas analógicas
-independientes. - Para el proyecto se utilizarán seis sensores
-centrales: D2, D3, D4, D5, D6 y D7. - D1 y D8, los sensores de los
-extremos, quedarán sin conectar. - Función: medir la reflectancia del
-suelo para estimar dónde se encuentra la línea respecto al centro del
-arreglo. - La salida de cada sensor se lee con analogRead(). - Antes de
-calibrar, comprobar si una lectura mayor corresponde a negro o a blanco.
-No asumir la polaridad de la señal. - Verificar que la tensión de salida
-nunca supere 3.3 V en los GPIO del ESP32. Las entradas del ESP32 no son
-tolerantes a 5 V.
+- Placa: ESP32-DevKitC V4.
+- Módulo esperado: ESP32-WROOM-32 (ESP32 clásico).
+- Función: leer sensores, ejecutar el algoritmo de seguimiento, generar
+  señales de dirección y PWM para los motores, leer las órdenes de
+  inicio/parada y gestionar la comunicación Wi-Fi.
+- Entorno de programación: Arduino framework / C++ (por ejemplo,
+  PlatformIO o Arduino IDE). El firmware usa la API LEDC del core 3.x
+  de Arduino-ESP32 (ledcAttach / ledcWrite sobre el pin).
 
-2.3. Driver de motores - Modelo: TB6612FNG. - Función: controlar dos
-motores DC, incluyendo sentido de giro y velocidad. - AIN1/AIN2:
-dirección del motor A. - BIN1/BIN2: dirección del motor B. - PWMA/PWMB:
-entradas PWM para regular la velocidad. - STBY: habilita o deshabilita
-el driver. - VCC: alimentación lógica, normalmente 3.3 V desde el
-ESP32. - VM: alimentación de potencia de los motores. - GND: tierra
-común con ESP32 y demás circuitos. - No alimentar los motores desde un
-pin de 3.3 V o 5 V del ESP32.
+2.2. Sensores de línea
 
-2.4. Motores - Se prevén dos motores DC con reductora para la tracción
-diferencial. - El modelo exacto y sus corrientes nominales/de bloqueo
-deben confirmarse. - Comprobar que la tensión de alimentación y la
-corriente de los motores sean compatibles con el TB6612FNG y la batería
-elegida. - Durante la primera prueba, levantar las ruedas para evitar
-que el robot se desplace inesperadamente.
+- Arreglo: QRE1113 de ocho canales.
+- Tipo de salida indicado por el usuario: ocho salidas analógicas
+  independientes.
+- Para el proyecto se utilizan seis sensores centrales: D2, D3, D4, D5,
+  D6 y D7.
+- D1 y D8, los sensores de los extremos, quedan sin conectar.
+- Función: medir la reflectancia del suelo para estimar dónde se
+  encuentra la línea respecto al centro del arreglo.
+- La salida de cada sensor se lee con analogRead() (12 bits).
+- Antes de calibrar, comprobar si una lectura mayor corresponde a negro
+  o a blanco. No asumir la polaridad de la señal.
+- Verificar que la tensión de salida nunca supere 3.3 V en los GPIO del
+  ESP32. Las entradas del ESP32 no son tolerantes a 5 V.
+- El firmware define además el GPIO27 (IR) como salida, inicializada en
+  LOW. Su función exacta en la baquela debe confirmarse y documentarse
+  (ver sección 13).
 
-2.5. Receptor de control remoto - Módulo: YK04 con integrado
-PT2272-M4. - Señal utilizada: salida D0. - Función prevista: enviar al
-ESP32 la orden de inicio desde el control RF. - El comportamiento exacto
-de D0 (momentáneo o enclavado) debe comprobarse con el módulo y el
-transmisor reales. - Verificar que D0 no entregue más de 3.3 V al ESP32.
+2.3. Driver de motores
 
-2.6. Alimentación - Se han considerado baterías de litio y módulos
-cargadores/protectores, pero la configuración final de batería todavía
-debe verificarse. - No se debe asumir que un módulo para dos celdas
-18650 conecta las celdas en serie o paralelo sin identificar su
-circuito. - Un BMS protege la batería según sus especificaciones, pero
-no sustituye un cargador CC/CV ni un regulador de tensión. - La
-alimentación de ESP32 y motores debe dimensionarse para los picos de
-corriente, especialmente durante el arranque y bloqueo de los motores. -
-Mantener GND común entre ESP32, driver, sensores y receptor. - Es
-recomendable separar el recorrido de retorno de corriente de motores del
-retorno de señales y unir las tierras de forma adecuada (topología de
-tierra común/estrella cuando sea posible). - Se recomienda
-desacoplamiento cerca del driver y de los motores; los valores
-definitivos deben ajustarse al montaje y a las recomendaciones de las
-hojas de datos.
+- Modelo: TB6612FNG.
+- Función: controlar dos motores DC, incluyendo sentido de giro y
+  velocidad.
+- AIN1/AIN2: dirección del motor A.
+- BIN1/BIN2: dirección del motor B.
+- PWMA/PWMB: entradas PWM para regular la velocidad.
+- STBY: habilita o deshabilita el driver (GPIO13 en la baquela).
+- VCC: alimentación lógica, normalmente 3.3 V desde el ESP32.
+- VM: alimentación de potencia de los motores.
+- GND: tierra común con ESP32 y demás circuitos.
+- No alimentar los motores desde un pin de 3.3 V o 5 V del ESP32.
 
-============================================================ 3. MAPA DE
-PINES ACTUAL
+2.4. Motores
+
+- Se prevén dos motores DC con reductora para la tracción diferencial.
+- El modelo exacto y sus corrientes nominales/de bloqueo deben
+  confirmarse.
+- Comprobar que la tensión de alimentación y la corriente de los
+  motores sean compatibles con el TB6612FNG y la batería elegida.
+- Durante las pruebas iniciales, levantar las ruedas para evitar que el
+  robot se desplace inesperadamente.
+
+2.5. Receptor de control remoto
+
+- Módulo: YK04 con integrado PT2272-M4.
+- Función prevista: enviar al ESP32 las órdenes de inicio y parada
+  desde el control RF.
+- En el mapa anterior se usaba la salida D0 en GPIO13. En la baquela,
+  GPIO13 pasó a ser STBY del TB6612FNG y el firmware lee dos entradas
+  digitales: START (GPIO18) y STOP (GPIO19), activas en HIGH.
+- Documentar qué salida del YK04 (o qué pulsador) está conectada a cada
+  una de estas dos entradas.
+- El comportamiento exacto de las salidas (momentáneo o enclavado) debe
+  comprobarse con el módulo y el transmisor reales. El firmware actual
+  asume que START es un pulso momentáneo (ver sección 8).
+- Verificar que ninguna salida del módulo entregue más de 3.3 V al
+  ESP32.
+
+2.6. Alimentación
+
+- Se han considerado baterías de litio y módulos cargadores/protectores,
+  pero la configuración final de batería todavía debe verificarse.
+- No se debe asumir que un módulo para dos celdas 18650 conecta las
+  celdas en serie o paralelo sin identificar su circuito.
+- Un BMS protege la batería según sus especificaciones, pero no
+  sustituye un cargador CC/CV ni un regulador de tensión.
+- La alimentación de ESP32 y motores debe dimensionarse para los picos
+  de corriente, especialmente durante el arranque y bloqueo de los
+  motores.
+- Mantener GND común entre ESP32, driver, sensores y receptor.
+- Es recomendable separar el recorrido de retorno de corriente de
+  motores del retorno de señales y unir las tierras de forma adecuada
+  (topología de tierra común/estrella cuando sea posible).
+- Se recomienda desacoplamiento cerca del driver y de los motores; los
+  valores definitivos deben ajustarse al montaje y a las
+  recomendaciones de las hojas de datos.
+
+
+============================================================
+3. MAPA DE PINES ACTUAL (DISEÑO DE LA BAQUELA)
 ============================================================
 
-Esta es la distribución acordada más reciente.
+Esta es la distribución vigente, implementada en el firmware y probada
+con la baquela.
 
 3.1. Sensores QRE1113 (seis entradas analógicas)
 
-Sensor GPIO ESP32 Canal ADC del ESP32 clásico D2 GPIO33 ADC1_CH5 D3
-GPIO32 ADC1_CH4 D4 GPIO35 ADC1_CH7 D5 GPIO34 ADC1_CH6 D6 GPIO39 (VN)
-ADC1_CH3 D7 GPIO36 (VP) ADC1_CH0
+  Sensor   GPIO ESP32    Canal ADC (ESP32 clásico)
+  ------   -----------   -------------------------
+  D2       GPIO33        ADC1_CH5
+  D3       GPIO32        ADC1_CH4
+  D4       GPIO35        ADC1_CH7
+  D5       GPIO34        ADC1_CH6
+  D6       GPIO39 (VN)   ADC1_CH3
+  D7       GPIO36 (VP)   ADC1_CH0
 
 D1 y D8: sin conectar.
 
@@ -101,83 +169,125 @@ cual es adecuado para sensores.
 
 3.2. Driver TB6612FNG
 
-Señal TB6612FNG GPIO ESP32 AIN1 GPIO23 AIN2 GPIO22 PWMA GPIO21 BIN1
-GPIO17 BIN2 GPIO16 PWMB GPIO4 STBY GPIO19
+  Señal TB6612FNG   GPIO ESP32
+  ---------------   ----------
+  AIN1              GPIO23
+  AIN2              GPIO22
+  PWMA              GPIO21
+  BIN1              GPIO17
+  BIN2              GPIO16
+  PWMB              GPIO4
+  STBY              GPIO13     (antes GPIO19)
 
 PWMA quedó establecido en GPIO21 para evitar GPIO1, que es TX0 y se usa
 para comunicación serial/carga de firmware.
 
-3.3. Receptor YK04
+3.3. Órdenes de inicio y parada (control remoto)
 
-Señal YK04 GPIO ESP32 D0 GPIO13
+  Señal    GPIO ESP32   Tipo      Lógica
+  ------   ----------   -------   ----------
+  START    GPIO18       Entrada   Activa en HIGH
+  STOP     GPIO19       Entrada   Activa en HIGH
 
-3.4. Resumen compacto
+3.4. Salida IR
 
-Sensores: 33, 32, 35, 34, 39, 36 TB6612: 23, 22, 21, 17, 16, 4, 19 YK04:
-13
+  Señal    GPIO ESP32   Tipo      Estado inicial
+  ------   ----------   -------   --------------
+  IR       GPIO27       Salida    LOW
 
-============================================================ 4.
-CONEXIONES Y PRECAUCIONES ELÉCTRICAS
+3.5. Resumen compacto
+
+Sensores: 33, 32, 35, 34, 39, 36
+TB6612:   23, 22, 21, 17, 16, 4, STBY 13
+START/STOP: 18, 19
+IR: 27
+
+3.6. Cambios respecto a la versión del 23 de noviembre
+
+- STBY del TB6612FNG: GPIO19 -> GPIO13.
+- La salida D0 del YK04 en GPIO13 se sustituye por las entradas START
+  (GPIO18) y STOP (GPIO19).
+- Nueva salida IR en GPIO27.
+- Sin cambios: sensores y pines de dirección/PWM del driver.
+
+
+============================================================
+4. CONEXIONES Y PRECAUCIONES ELÉCTRICAS
 ============================================================
 
--   Conectar cada salida analógica del arreglo a su GPIO
-    correspondiente.
--   Alimentar el arreglo de sensores según las especificaciones reales
-    de su placa. Antes de conectarlo al ESP32, medir las salidas y
-    confirmar que estén dentro del rango seguro de 0 a 3.3 V.
--   Conectar AIN1, AIN2, BIN1 y BIN2 a GPIO configurados como OUTPUT.
--   Conectar PWMA y PWMB a los GPIO destinados a PWM.
--   Conectar STBY a GPIO19. Se recomienda una resistencia externa de 10
-    kΩ entre STBY y GND para mantener el driver deshabilitado durante el
-    arranque.
--   Conectar VCC lógico del TB6612 a 3.3 V y VM a la fuente adecuada
-    para los motores, respetando las especificaciones del módulo y del
-    driver.
--   Unir las tierras (GND) de la batería/fuente, ESP32, TB6612, sensores
-    y receptor RF.
--   No conectar directamente una salida de 5 V a ningún GPIO del ESP32.
--   Confirmar el nivel lógico de D0 del YK04 antes de conectarlo a
-    GPIO13.
--   No alimentar los motores desde la placa ESP32.
--   Verificar la corriente de bloqueo de los motores y la capacidad de
-    la batería, reguladores, cableado y driver antes de pruebas con
-    carga.
+- Conectar cada salida analógica del arreglo a su GPIO correspondiente.
+- Alimentar el arreglo de sensores según las especificaciones reales de
+  su placa. Antes de conectarlo al ESP32, medir las salidas y confirmar
+  que estén dentro del rango seguro de 0 a 3.3 V.
+- Conectar AIN1, AIN2, BIN1 y BIN2 a GPIO configurados como OUTPUT.
+- Conectar PWMA y PWMB a los GPIO destinados a PWM.
+- Conectar STBY a GPIO13. Se recomienda una resistencia externa de
+  10 kΩ entre STBY y GND para mantener el driver deshabilitado durante
+  el arranque.
+- Conectar VCC lógico del TB6612 a 3.3 V y VM a la fuente adecuada para
+  los motores, respetando las especificaciones del módulo y del driver.
+- Unir las tierras (GND) de la batería/fuente, ESP32, TB6612, sensores
+  y receptor RF.
+- No conectar directamente una salida de 5 V a ningún GPIO del ESP32.
+- Confirmar el nivel lógico de las salidas del YK04 (o de los
+  pulsadores) conectadas a START (GPIO18) y STOP (GPIO19) antes de
+  conectarlas.
+- No alimentar los motores desde la placa ESP32.
+- Verificar la corriente de bloqueo de los motores y la capacidad de la
+  batería, reguladores, cableado y driver antes de pruebas con carga.
 
 Tabla de dirección del TB6612FNG:
 
-IN1 IN2 Resultado LOW LOW Motor libre (coast) HIGH LOW Giro en un
-sentido LOW HIGH Giro en el sentido contrario HIGH HIGH Freno (short
-brake)
+  IN1    IN2    Resultado
+  ----   ----   -----------------------------
+  LOW    LOW    Motor libre (coast)
+  HIGH   LOW    Giro en un sentido
+  LOW    HIGH   Giro en el sentido contrario
+  HIGH   HIGH   Freno (short brake)
 
-La combinación que representa avance depende de la orientación física de
-cada motor y de cómo estén conectados sus terminales. Debe verificarse
-con las ruedas levantadas.
+La combinación que representa avance depende de la orientación física
+de cada motor y de cómo estén conectados sus terminales. Debe
+verificarse con las ruedas levantadas.
 
-============================================================ 5. BASES DE
-PROGRAMACIÓN DEL ESP32
+Convención del firmware (Motor_setPWM): con PWM positivo, el motor A usa
+AIN1 = HIGH y AIN2 = LOW, mientras que el motor B usa BIN1 = LOW y
+BIN2 = HIGH (combinación opuesta, coherente con motores enfrentados). Con
+PWM negativo se invierte la combinación. Motor_Stop() aplica freno
+(IN1 = IN2 = HIGH, PWM = 0).
+
+
+============================================================
+5. BASES DE PROGRAMACIÓN DEL ESP32
 ============================================================
 
 5.1. Estructura básica
 
-void setup() { // Se ejecuta una sola vez al iniciar. }
+  void setup() {
+      // Se ejecuta una sola vez al iniciar.
+  }
 
-void loop() { // Se ejecuta continuamente. }
+  void loop() {
+      // Se ejecuta continuamente.
+  }
 
 5.2. Configuración y lectura de GPIO
 
-pinMode(pin, OUTPUT); pinMode(pin, INPUT); pinMode(pin, INPUT_PULLUP);
+  pinMode(pin, OUTPUT);
+  pinMode(pin, INPUT);
+  pinMode(pin, INPUT_PULLUP);
 
-digitalWrite(pin, HIGH); digitalWrite(pin, LOW);
+  digitalWrite(pin, HIGH);
+  digitalWrite(pin, LOW);
 
-int estado = digitalRead(pin);
+  int estado = digitalRead(pin);
 
 5.3. Lectura analógica
 
-int valor = analogRead(pin);
+  int valor = analogRead(pin);
 
 Para el ESP32 clásico, puede configurarse la resolución así:
 
-analogReadResolution(12);
+  analogReadResolution(12);
 
 Con 12 bits, la lectura suele estar en el rango digital 0 a 4095. La
 conversión a voltaje depende de la atenuación configurada, del ADC y de
@@ -186,219 +296,317 @@ tensión exacta.
 
 5.4. Monitor serial
 
-Serial.begin(115200); Serial.print(valor); Serial.println(valor);
+  Serial.begin(115200);
+  Serial.print(valor);
+  Serial.println(valor);
 
 Configurar el monitor serial a 115200 baudios para ver los resultados.
 
 5.5. PWM con Arduino-ESP32 core 3.x
 
-Ejemplo para el core 3.x:
+Ejemplo para el core 3.x (es el que usa el firmware actual):
 
-ledcAttach(pinPWM, 20000, 8); ledcWrite(pinPWM, duty);
+  ledcAttach(pinPWM, 20000, 8);
+  ledcWrite(pinPWM, duty);
 
-Con resolución de 8 bits, duty va de 0 a 255: 0 = 0 %, 128 ≈ 50 %, 255 =
-100 %.
+Con resolución de 8 bits, duty va de 0 a 255: 0 = 0 %, 128 ≈ 50 %,
+255 = 100 %.
 
 NOTA: en Arduino-ESP32 core 2.x la API LEDC es diferente (ledcSetup,
 ledcAttachPin y ledcWrite por canal). Confirmar la versión instalada
-antes de usar el ejemplo.
+antes de compilar en otro equipo.
 
 5.6. Temporización
 
-delay(ms); millis(); micros();
+  delay(ms);  millis();  micros();
 
 Para el control del robot conviene utilizar una temporización periódica
 con millis() o micros(), en vez de bloquear continuamente el programa
-con delay().
+con delay(). El firmware actual usa millis() con un periodo de control
+Ts = 100 ms (Control_getTime()).
 
-============================================================ 6. EJEMPLO
-INICIAL: LECTURA DE LOS SEIS SENSORES
+
+============================================================
+6. EJEMPLO INICIAL: LECTURA DE LOS SEIS SENSORES
 ============================================================
 
 Este ejemplo sirve únicamente para verificar las conexiones y observar
-las lecturas. No implementa todavía el cálculo de posición ni el PID.
+las lecturas por separado. En el firmware actual, la lectura y el
+cálculo de la posición están en Sensores_measure(); el PID todavía no
+calcula.
 
-const int sensores[6] = { 33, 32, 35, 34, 39, 36 };
+  const int sensores[6] = { 33, 32, 35, 34, 39, 36 };
 
-int valores[6];
+  int valores[6];
 
-void setup() { Serial.begin(115200); analogReadResolution(12); }
+  void setup() {
+      Serial.begin(115200);
+      analogReadResolution(12);
+  }
 
-void loop() { for (int i = 0; i < 6; i++) { valores[i] =
-analogRead(sensores[i]); }
+  void loop() {
+      for (int i = 0; i < 6; i++) {
+          valores[i] = analogRead(sensores[i]);
+      }
 
-    for (int i = 0; i < 6; i++) {
-        Serial.print("Sensor ");
-        Serial.print(i + 1);
-        Serial.print(": ");
-        Serial.print(valores[i]);
-        Serial.print("\t");
-    }
+      for (int i = 0; i < 6; i++) {
+          Serial.print("Sensor ");
+          Serial.print(i + 1);
+          Serial.print(": ");
+          Serial.print(valores[i]);
+          Serial.print("\t");
+      }
 
-    Serial.println();
-    delay(100);
-
-}
+      Serial.println();
+      delay(100);
+  }
 
 Prueba cada sensor sobre blanco y negro, a la altura real de montaje.
 Registrar los valores mínimos y máximos de cada canal permitirá calibrar
 los sensores. La numeración Sensor 1 a Sensor 6 en este ejemplo
 representa el orden del arreglo {D2, D3, D4, D5, D6, D7}.
 
-============================================================ 7. CONTROL
-DE MOTORES CON EL TB6612FNG
+
+============================================================
+7. CONTROL DE MOTORES CON EL TB6612FNG
 ============================================================
 
-Definición de pines:
+Definición de pines (Motor.h y Control.h):
 
-#define AIN1 23 #define AIN2 22 #define PWMA 21
+  #define AIN1 23
+  #define AIN2 22
+  #define PWMA 21
 
-#define BIN1 17 #define BIN2 16 #define PWMB 4
+  #define BIN1 17
+  #define BIN2 16
+  #define PWMB 4
 
-#define STBY 19
+  #define STBY 13
 
 Configuración de dirección:
 
-void configurarMotores() { pinMode(AIN1, OUTPUT); pinMode(AIN2, OUTPUT);
-pinMode(BIN1, OUTPUT); pinMode(BIN2, OUTPUT); pinMode(STBY, OUTPUT);
+  void configurarMotores() {
+      pinMode(AIN1, OUTPUT);
+      pinMode(AIN2, OUTPUT);
+      pinMode(BIN1, OUTPUT);
+      pinMode(BIN2, OUTPUT);
+      pinMode(STBY, OUTPUT);
 
-    digitalWrite(STBY, LOW); // Driver inicialmente deshabilitado
-
-}
+      digitalWrite(STBY, LOW);   // Driver inicialmente deshabilitado
+  }
 
 Ejemplos de dirección:
 
-// Motor A: un sentido digitalWrite(AIN1, HIGH); digitalWrite(AIN2,
-LOW);
+  // Motor A: un sentido
+  digitalWrite(AIN1, HIGH);
+  digitalWrite(AIN2, LOW);
 
-// Motor A: sentido contrario digitalWrite(AIN1, LOW);
-digitalWrite(AIN2, HIGH);
+  // Motor A: sentido contrario
+  digitalWrite(AIN1, LOW);
+  digitalWrite(AIN2, HIGH);
 
-// Motor B: un sentido digitalWrite(BIN1, HIGH); digitalWrite(BIN2,
-LOW);
+  // Motor B: un sentido
+  digitalWrite(BIN1, HIGH);
+  digitalWrite(BIN2, LOW);
 
-// Motor B: sentido contrario digitalWrite(BIN1, LOW);
-digitalWrite(BIN2, HIGH);
+  // Motor B: sentido contrario
+  digitalWrite(BIN1, LOW);
+  digitalWrite(BIN2, HIGH);
 
-// Habilitar driver digitalWrite(STBY, HIGH);
+  // Habilitar driver
+  digitalWrite(STBY, HIGH);
 
-// Deshabilitar driver digitalWrite(STBY, LOW);
+  // Deshabilitar driver
+  digitalWrite(STBY, LOW);
 
-La velocidad se controla mediante PWM en PWMA y PWMB. Probar primero
-cada motor por separado, con las ruedas levantadas. Si uno gira en
-sentido opuesto al esperado, invertir su combinación lógica o sus
-terminales.
+La velocidad se controla mediante PWM en PWMA y PWMB (20 kHz, 8 bits).
+Probar primero cada motor por separado, con las ruedas levantadas. Si
+uno gira en sentido opuesto al esperado, invertir su combinación lógica
+o sus terminales.
 
-============================================================ 8. CONTROL
-REMOTO YK04 ============================================================
+En el firmware, STBY lo gestiona el módulo Control (Control_init lo deja
+en LOW; Control_setStby() lo habilita o deshabilita) y la dirección/PWM
+los gestiona el módulo Motor (MotorA_init, MotorB_init, Motor_setPWM y
+Motor_Stop). Motor_setPWM() limita el valor al rango -255 a 255.
 
-Pin: #define RF_D0 13
 
-Configuración inicial:
-
-pinMode(RF_D0, INPUT);
-
-Lectura:
-
-int estadoRF = digitalRead(RF_D0);
-
-La lógica exacta (activo HIGH o activo LOW) y si la salida es momentánea
-o enclavada deben determinarse mediante una prueba con el módulo real.
-Si el módulo requiere una resistencia pull-up o pull-down externa,
-definirla después de verificar el circuito. No aplicar 5 V al GPIO.
-
-Una estrategia prevista es detectar la pulsación y cambiar una variable
-de estado del robot (por ejemplo, iniciado/detenido). Conviene
-implementar antirrebote o detección de flanco si la señal lo requiere.
-
-============================================================ 9.
-ALGORITMO DE SEGUIMIENTO DE LÍNEA
+============================================================
+8. ÓRDENES DE INICIO Y PARADA (START / STOP)
 ============================================================
 
-La estrategia prevista es control diferencial de dos motores.
+Pines (Control.h):
 
-Etapa A: calibración - Leer cada sensor sobre la superficie blanca y
-sobre la línea negra. - Obtener valores de referencia por sensor. -
-Normalizar las lecturas para que todos los sensores tengan una escala
-comparable. - Determinar la polaridad: qué valor representa mayor
-presencia de negro.
+  #define START 18
+  #define STOP  19
 
-Etapa B: estimación de posición Asignar posiciones ordenadas a los seis
-sensores. Ejemplo:
+Configuración (Control_init):
 
-Sensor (D2) = -2500 Sensor (D3) = -1500 Sensor (D4) = -500 Sensor (D5) =
-+500 Sensor (D6) = +1500 Sensor (D7) = +2500
+  pinMode(START, INPUT);
+  pinMode(STOP, INPUT);
 
-Calcular una posición ponderada:
+Lógica implementada en loop() de main.cpp (STOP tiene prioridad):
 
-posicion = sumatoria(peso[i] * intensidad[i]) / sumatoria(intensidad[i])
+- Si STOP está en HIGH: se deshabilita STBY, se pone start = false y se
+  deshabilitan el PID y los sensores. El robot frena ambos motores.
+- Si no, y START está en HIGH: se habilita STBY, se pone start = true,
+  se reinicia el temporizador de control y se habilitan los sensores.
 
-El error se obtiene comparando la posición estimada con el centro: error
-= posicion - centro
+Observación: mientras START permanezca en HIGH, el temporizador se
+reinicia en cada vuelta de loop() y el ciclo de control no llega a
+ejecutarse. El firmware actual asume por tanto que START es un pulso
+momentáneo (la señal debe volver a LOW). Si el módulo YK04 entrega una
+salida enclavada, hay que ajustar esta lógica (por ejemplo, con detección
+de flanco).
+
+Las entradas no tienen resistencia de pull-up/pull-down configurada en
+el firmware. Si la señal lo requiere, definir una resistencia externa
+después de verificar el circuito. No aplicar 5 V a los GPIO. Conviene
+implementar antirrebote o detección de flanco si la señal lo necesita.
+
+
+============================================================
+9. ALGORITMO DE SEGUIMIENTO DE LÍNEA
+============================================================
+
+La estrategia es control diferencial de dos motores. Estado de cada
+etapa en el firmware actual:
+
+Etapa A: calibración  [PENDIENTE]
+- Leer cada sensor sobre la superficie blanca y sobre la línea negra.
+- Obtener valores de referencia por sensor.
+- Normalizar las lecturas para que todos los sensores tengan una escala
+  comparable.
+- Determinar la polaridad: qué valor representa mayor presencia de
+  negro.
+Actualmente se usan las lecturas crudas del ADC (0 a 4095), sin
+calibrar ni normalizar.
+
+Etapa B: estimación de posición  [IMPLEMENTADA]
+Los seis sensores tienen asignadas posiciones ordenadas. Pesos actuales
+(main.cpp):
+
+  D2 = -250,  D3 = -150,  D4 = -50,  D5 = +50,  D6 = +150,  D7 = +250
+
+La posición se calcula en Sensores_measure() como promedio ponderado:
+
+  posicion = sumatoria(peso[i] * lectura[i]) / sumatoria(lectura[i])
+
+El error se calcula en SeguidorLinea_init() como error = 0 - posicion
+(centro = 0; signo opuesto al de la fórmula "posicion - centro" del
+documento anterior, por lo que el signo debe quedar coherente al
+implementar el PID).
 
 Los pesos y el signo del error deben corresponder al orden físico real
-de los sensores. Si no se detecta línea (denominador cercano a cero), el
-programa debe manejar ese caso explícitamente.
+de los sensores. Como se usan lecturas crudas, el promedio ponderado
+solo apunta a la línea si una lectura mayor corresponde a más negro
+(polaridad). Si no se detecta línea (suma de lecturas cercana a cero),
+el programa debe manejar ese caso explícitamente; hoy no existe esa
+protección.
 
-Etapa C: controlador PD/PID La recomendación inicial es comenzar con un
-controlador PD:
+Etapa C: controlador PD/PID  [NO IMPLEMENTADA]
+La estructura PID existe (Kp, Ki, Kd, error, error anterior, salida y
+banderas enabled/ready), con ganancias provisionales Kp = 1.0, Ki = 0.0
+y Kd = 0.0. Sin embargo, PID_calculate() asigna output = 0 y marca
+ready = true, sin realizar el cálculo.
 
-salida = Kp * error + Kd * derivada_error
+La recomendación inicial es comenzar con un controlador PD:
+
+  salida = Kp * error + Kd * derivada_error
 
 En tiempo discreto:
 
-derivada_error = (error_actual - error_anterior) / dt
+  derivada_error = (error_actual - error_anterior) / dt
 
 Se recomienda un periodo de muestreo fijo, por ejemplo 5 a 10 ms como
-punto inicial de pruebas, y ajustar según la velocidad y respuesta real.
-La integral Ki puede añadirse después si se identifica un error
-persistente que el PD no corrige. Si se incorpora, limitar o reiniciar
-la integral para evitar acumulación excesiva (integral windup).
+punto inicial de pruebas, y ajustar según la velocidad y respuesta real
+(el firmware usa actualmente Ts = 100 ms). La integral Ki puede añadirse
+después si se identifica un error persistente que el PD no corrige. Si
+se incorpora, limitar o reiniciar la integral para evitar acumulación
+excesiva (integral windup).
 
-Etapa D: corrección de motores Una convención posible:
+Etapa D: corrección de motores  [IMPLEMENTADA]
+En SeguidorLinea_init():
 
-velocidad_izquierda = velocidad_base + correccion velocidad_derecha =
-velocidad_base - correccion
+  pwmA = velBase - salida_PID
+  pwmB = velBase + salida_PID
 
-Limitar ambas velocidades al rango PWM permitido y definir correctamente
-el sentido de giro. El signo de la corrección depende del montaje.
+Ambos valores se limitan a -255..255 y se aplican con Motor_setPWM().
+La velocidad base actual es velBase = 100. Como la salida del PID es
+cero, ambos motores reciben hoy la misma velocidad. El signo de la
+corrección depende del montaje y debe verificarse al activar el PID.
 
-============================================================ 10.
-ARQUITECTURA DE SOFTWARE SUGERIDA
+
+============================================================
+10. ARQUITECTURA DE SOFTWARE ACTUAL
 ============================================================
 
-Organizar el programa en funciones facilita las pruebas y la
-integración:
+Estructura del proyecto (src/):
 
--   leerSensores(): adquiere las seis lecturas ADC.
--   calibrarSensores(): registra referencias de blanco y negro.
--   normalizarSensores(): escala las lecturas.
--   calcularPosicion(): estima la posición de la línea.
--   calcularError(): calcula la desviación respecto al centro.
--   calcularControl(): ejecuta PD/PID.
--   controlarMotores(): aplica dirección y PWM.
--   detenerMotores(): detiene o deshabilita el driver.
--   leerControlRemoto(): procesa D0 del YK04.
--   gestionarWiFi(): administra la conexión inalámbrica.
--   publicarDatosROS(): publica telemetría cuando se integre micro-ROS.
+  main.cpp             setup() y loop(); lectura de START/STOP
+  Control.cpp/.h       estado (start, stby), temporización Ts, velocidad
+                       base y pines START/STOP/STBY
+  Motor.cpp/.h         motores A y B: dirección, PWM y freno
+  Sensores.cpp/.h      lectura de los seis canales, posición ponderada
+                       y pin IR
+  PID.cpp/.h           estructura PID y PID_calculate() (sin cálculo aún)
+  Seguidor_Linea.cpp/.h  ciclo de seguimiento que une sensores, PID y
+                       motores (función SeguidorLinea_init)
+  Comunication.cpp/.h  Wifi_init() y Serial_print()
 
-Una estructura posible del proyecto:
+Flujo de ejecución:
 
-src/ main.cpp Sensores.cpp Sensores.h Motores.cpp Motores.h
-Controlador.cpp Controlador.h ControlRemoto.cpp ControlRemoto.h
-Comunicacion.cpp Comunicacion.h
+1. setup(): Control_init (STBY en LOW), Wifi_init, MotorA_init y
+   MotorB_init, Sensores_init (pesos), PID_init.
+2. loop(): lee STOP y START y luego llama a SeguidorLinea_init(), que en
+   la práctica es el paso periódico de control.
+3. SeguidorLinea_init(): si start = false, frena ambos motores. Si
+   start = true y transcurrió Ts, calcula error = 0 - Sensores_measure()
+   y habilita el PID; PID_calculate() deja la salida lista y entonces se
+   calculan pwmA y pwmB y se aplican a los motores.
 
-No es obligatorio crear todos estos archivos desde el primer día. Se
-recomienda probar cada componente por separado y después integrarlos.
+Estado de las funciones previstas:
 
-============================================================ 11.
-INTEGRACIÓN FUTURA CON WI-FI Y ROS 2
+  leerSensores() / calcularPosicion() / calcularError()
+      -> [HECHO] dentro de Sensores_measure() y SeguidorLinea_init()
+  calibrarSensores(), normalizarSensores()
+      -> [PENDIENTE]
+  calcularControl()  (PD/PID)
+      -> [PARCIAL] PID_calculate() existe, pero asigna salida cero
+  controlarMotores(), detenerMotores()
+      -> [HECHO] Motor_setPWM(), Motor_Stop()
+  leerControlRemoto()
+      -> [HECHO] lectura de START/STOP en main.cpp
+  gestionarWiFi()
+      -> [PARCIAL] Wifi_init() conecta una vez; sin reconexión
+  publicarDatosROS()
+      -> [PENDIENTE] no hay micro-ROS
+
+Se recomienda seguir probando cada componente por separado antes de
+integrarlo.
+
+
 ============================================================
+11. WI-FI Y ROS 2
+============================================================
+
+Estado actual:
+
+- Wi-Fi: sí existe una rutina de conexión. Wifi_init() inicia el puerto
+  serial a 115200, llama a WiFi.begin() y espera hasta 20 intentos de
+  500 ms (aprox. 10 s). Imprime la IP si conecta y devuelve true/false;
+  setup() solo reporta el resultado con Serial_print() y continúa en
+  ambos casos. No hay reconexión automática ni manejo de pérdida de
+  enlace.
+- ROS 2: no hay integración micro-ROS/ROS 2. No existen transporte,
+  nodos ni tópicos.
+- Las credenciales de la red Wi-Fi están escritas directamente en
+  Comunication.cpp; conviene moverlas a un archivo de configuración que
+  no se comparta.
 
 La arquitectura planteada es:
 
-Sensores QRE1113 -> ESP32 -> Wi-Fi -> micro-ROS -> ROS 2 en computador
-ROS 2 en computador -> Wi-Fi -> micro-ROS -> ESP32 -> TB6612 -> motores
+  Sensores QRE1113 -> ESP32 -> Wi-Fi -> micro-ROS -> ROS 2 en computador
+  ROS 2 en computador -> Wi-Fi -> micro-ROS -> ESP32 -> TB6612 -> motores
 
 El ESP32 debe conservar el control de bajo nivel y ejecutar el
 seguimiento con una frecuencia estable. ROS 2 puede utilizarse para
@@ -413,41 +621,76 @@ comando remoto).
 La implementación de micro-ROS, el transporte Wi-Fi y los tópicos ROS 2
 está pendiente de diseño y prueba.
 
-============================================================ 12. ORDEN
-RECOMENDADO DE DESARROLLO Y PRUEBAS
+
+============================================================
+12. ORDEN DE DESARROLLO Y ESTADO DE LAS PRUEBAS
 ============================================================
 
-1.  Verificar que el ESP32 programa y ejecuta un ejemplo básico.
-2.  Leer los seis sensores y observar sus valores por Serial.
-3.  Calibrar sensores sobre blanco y negro.
-4.  Probar el TB6612 y cada motor por separado, con ruedas levantadas.
-5.  Verificar avance, retroceso, freno y control PWM.
-6.  Leer la señal D0 del YK04 y comprobar su lógica.
-7.  Implementar el cálculo de posición de línea.
-8.  Implementar primero control P y luego PD.
-9.  Ajustar ganancias y velocidad base en una pista de prueba.
+ 1. Verificar que el ESP32 programa y ejecuta un ejemplo básico.
+    [HECHO]
+ 2. Leer los seis sensores y observar sus valores por Serial.
+    [HECHO - probado con la baquela]
+ 3. Calibrar sensores sobre blanco y negro.
+    [PENDIENTE - el firmware usa lecturas crudas]
+ 4. Probar el TB6612 y cada motor por separado, con ruedas levantadas.
+    [HECHO - probado con la baquela]
+ 5. Verificar avance, retroceso, freno y control PWM.
+    [HECHO - probado con la baquela]
+ 6. Leer las órdenes de inicio/parada y comprobar su lógica.
+    [HECHO - START GPIO18 / STOP GPIO19, activas en HIGH]
+ 7. Implementar el cálculo de posición de línea.
+    [IMPLEMENTADO - promedio ponderado; falta normalizar y manejar
+    línea perdida]
+ 8. Implementar primero control P y luego PD.
+    [PENDIENTE - PID_calculate() asigna salida cero]
+ 9. Ajustar ganancias y velocidad base en una pista de prueba.
+    [PENDIENTE - Kp = 1.0, Ki = 0.0, Kd = 0.0 y velBase = 100
+    provisionales]
 10. Integrar el control remoto como habilitación de marcha.
+    [HECHO - START/STOP habilitan y detienen el robot]
 11. Incorporar Wi-Fi y posteriormente micro-ROS/ROS 2.
+    [PARCIAL - rutina Wifi_init() lista; micro-ROS/ROS 2 sin
+    implementar]
 12. Probar pérdida de señal, pérdida de línea, batería baja y parada
     segura.
+    [PENDIENTE]
 
-============================================================ 13. DATOS
-PENDIENTES DE CONFIRMACIÓN
+
+============================================================
+13. DATOS Y TAREAS PENDIENTES
 ============================================================
 
--   Modelo exacto de los motores y tensión nominal.
--   Corriente nominal y corriente de bloqueo de cada motor.
--   Batería definitiva, configuración de celdas y sistema de protección.
--   Regulador utilizado para alimentar el ESP32.
--   Tensión real de alimentación y rango de salida analógica del
-    QRE1113.
--   Polaridad de las lecturas: valor correspondiente a negro y a blanco.
--   Tensión y comportamiento de la salida D0 del YK04.
--   Versión instalada de Arduino-ESP32 core (afecta la API PWM).
--   Geometría final del arreglo de sensores y altura sobre el suelo.
--   Implementación concreta de micro-ROS y ROS 2.
+Datos por confirmar:
 
-Este documento consolida las decisiones y propuestas conocidas hasta la
-fecha. Los puntos marcados como pendientes deben verificarse en el
-hardware real antes de cerrar el diseño eléctrico o de considerar
-terminada la integración.
+- Modelo exacto de los motores y tensión nominal.
+- Corriente nominal y corriente de bloqueo de cada motor.
+- Batería definitiva, configuración de celdas y sistema de protección.
+- Regulador utilizado para alimentar el ESP32.
+- Tensión real de alimentación y rango de salida analógica del QRE1113.
+- Polaridad de las lecturas: valor correspondiente a negro y a blanco.
+- Qué salida del YK04 (o pulsador) alimenta START (GPIO18) y STOP
+  (GPIO19), su tensión y si es momentánea o enclavada.
+- Función exacta de la salida IR (GPIO27): el firmware la deja en LOW
+  y no la cambia; confirmar que ese nivel es el correcto en la baquela
+  (por ejemplo, si controla los emisores IR del arreglo).
+- Versión instalada de Arduino-ESP32 core (el firmware usa la API
+  ledcAttach del core 3.x).
+- Geometría final del arreglo de sensores y altura sobre el suelo.
+- Implementación concreta de micro-ROS y ROS 2.
+
+Tareas de software pendientes (detectadas en el firmware actual):
+
+- Implementar el cálculo real de PID_calculate() (hoy asigna salida 0).
+- Implementar calibración, normalización y polaridad de los sensores.
+- Manejar la línea perdida: Sensores_measure() divide por la suma de las
+  lecturas sin comprobar que sea distinta de cero.
+- Serial_print() recibe un int, por lo que la posición medida (float) se
+  imprime truncada.
+- Revisar el periodo de control (Ts = 100 ms) frente al valor
+  recomendado de 5 a 10 ms.
+- Sacar del código las credenciales Wi-Fi.
+
+Este documento consolida las decisiones y el estado conocido hasta el
+29 de noviembre de 2026. Los puntos marcados como pendientes deben
+verificarse en el hardware real antes de cerrar el diseño eléctrico o de
+considerar terminada la integración.
