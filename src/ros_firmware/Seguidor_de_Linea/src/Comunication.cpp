@@ -182,7 +182,7 @@ void publish_status(int32_t status) {
 // LOOP MICRO-ROS
 // ------------------------------
 
-void microROS_loop() {
+void microROS_spin() {
 
     rclc_executor_spin_some(
         &executor,
