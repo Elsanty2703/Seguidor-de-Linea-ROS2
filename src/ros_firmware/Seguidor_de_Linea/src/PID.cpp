@@ -1,8 +1,9 @@
 #include "PID.h"
 
-void PID_init(PID* pid, float Kp, float Ki, float Kd) {
-    
+void PID_init(PID* pid, float Kp, float Ki, float Kd, float Ts) {
+
     pid->type = P;
+
     pid->enabled = false;
     pid->ready = false;
 
@@ -12,7 +13,26 @@ void PID_init(PID* pid, float Kp, float Ki, float Kd) {
 
     pid->Error = 0;
     pid->lastError = 0;
+
+    pid->integral = 0;
+    pid->Ts = Ts;
+
     pid->output = 0;
+}
+
+void PID_reset(PID* pid) {
+
+    pid->type = P;
+
+    pid->Error = 0;
+    pid->lastError = 0;
+
+    pid->integral = 0;
+
+    pid->output = 0;
+
+    pid->enabled = false;
+    pid->ready = false;
 }
 
 void PID_setEnabled(PID* pid, bool value) {
@@ -37,73 +57,81 @@ int PID_getOutput(PID* pid) {
 
 void PID_calculate(PID* pid) {
 
-    if (!pid->enabled || pid->ready) {
+    if (pid->ready) {
         return;
     }
 
     switch (pid->type) {
 
-        // Estado proporcional
         case P:
 
-            pid->sampleError = pid->Error;
+            // Término proporcional
+            pid->output = roundf(pid->Kp * pid->Error);
 
-            pid->pTerm = pid->Kp * pid->sampleError;
+            // Comprobar saturación
+            if (pid->output > 255 || pid->output < -255) {
+
+                pid->output = constrain(pid->output, -255, 255);
+                // Guardar error anterior
+                pid->lastError = pid->Error;
+                pid->type = P;
+                pid->ready = true;
+
+                break;
+            }
 
             pid->type = I;
 
             break;
 
 
-        // Estado integral
         case I:
 
-            pid->integral += pid->sampleError * pid->Ts;
+            // Acumulación integral discreta
+            pid->integral += pid->Error * pid->Ts;
 
-            pid->iTerm = pid->Ki * pid->integral;
+            // Acumular término integral en output
+            pid->output += roundf(pid->Ki * pid->integral);
 
-            // Limitar el término integral
-            pid->iTerm = constrain(pid->iTerm, -255.0f, 255.0f);
+            // Comprobar saturación
+            if (pid->output > 255 || pid->output < -255) {
+
+                pid->output = constrain(pid->output, -255, 255);
+                
+                pid->lastError = pid->Error;
+                pid->type = P;
+                pid->ready = true;
+
+                break;
+            }
 
             pid->type = D;
 
             break;
 
 
-        // Estado derivativo
-        case D: {
+        case D:
 
-            float derivative =
-                (pid->sampleError - pid->lastError) / pid->Ts;
-
-            pid->dTerm = pid->Kd * derivative;
-
-            // Sumar los tres términos
-            float control =
-                pid->pTerm + pid->iTerm + pid->dTerm;
-
-            // Limitar salida del controlador
-            pid->output = constrain(
-                (int)roundf(control),
-                -255,
-                255
+            // Término derivativo discreto
+            pid->output += roundf(
+                pid->Kd * (pid->Error - pid->lastError) / pid->Ts
             );
 
-            // Guardar error para la siguiente iteración
-            pid->lastError = pid->sampleError;
+            // Comprobar saturación
+            if (pid->output > 255 || pid->output < -255) {
 
-            // Reiniciar la máquina de estados
+                pid->output = constrain(pid->output, -255, 255);
+
+            }
+
+            // Guardar error anterior
+            pid->lastError = pid->Error;
+
+            // Reiniciar FSM
             pid->type = P;
 
             // Resultado disponible
             pid->ready = true;
-
-            break;
-        }
-
-        default:
-
-            pid->type = P;
 
             break;
     }

@@ -27,6 +27,10 @@ void Control_setTime(Control* control) {
     control->time = millis();
 }
 
+void Control_setTs(Control* control, unsigned long Ts){
+    control->ts = Ts;
+}
+
 void Control_setVelBase(Control* control, int velBase) {
     control->velbase = velBase;
 }
@@ -45,6 +49,10 @@ bool Control_getTime(Control* control) {
     } else {
         return false;
     }
+}
+
+unsigned long Control_getTs(Control* control){
+    return control->ts;
 }
 
 int Control_getVelBase(Control* control) {

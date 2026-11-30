@@ -29,8 +29,6 @@ float Kp = 1.0;
 float Ki = 0.0;
 float Kd = 0.0;
 
-bool valor = false;
-
 void setup() {
 
     // Configuración de las variables de control
@@ -47,7 +45,7 @@ void setup() {
     Sensores_init(&sensores, D2, D3, D4, D5, D6, D7);
 
     // Configuración del PID
-    PID_init(&pid, Kp, Ki, Kd);
+    PID_init(&pid, Kp, Ki, Kd, (float) Ts/1000.0f );
 }
 
 void loop() {
@@ -57,6 +55,7 @@ void loop() {
         Control_setStart(&control, false);
         PID_setEnabled(&pid, false);
         setEnabled(&sensores, false);
+        PID_reset(&pid);
 
     } else if(digitalRead(START) == HIGH) {
         Control_setStby(&control, true);

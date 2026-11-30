@@ -2,26 +2,36 @@
 #define PID_H
 
 #include <Arduino.h>
+#include <math.h>
 #include "Sensores.h"
 
-//PID
 typedef enum {
-    P, I, D
+    P,
+    I,
+    D
 } PIDType;
 
 struct PID {
     PIDType type;
+
     bool enabled;
     bool ready;
+
     float Kp;
     float Ki;
     float Kd;
+
     float Error;
     float lastError;
+
+    float integral;
+    float Ts;
+
     int output;
 };
 
 void PID_init(PID* pid, float Kp, float Ki, float Kd);
+void PID_reset(PID* pid);
 
 void PID_setEnabled(PID* pid, bool value);
 void PID_setReady(PID* pid, bool value);

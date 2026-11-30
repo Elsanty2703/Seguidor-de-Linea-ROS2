@@ -5,6 +5,7 @@ void SeguidorLinea_init(Control* control, Motor* motores, Sensores* sensores, PI
     if(!Control_getStart(control)) {
         Motor_Stop(&motores[0]);
         Motor_Stop(&motores[1]);
+        
     } else if(Control_getTime(control)) {
         pid->Error = 0 - Sensores_measure(sensores);
         PID_setEnabled(pid, true);
