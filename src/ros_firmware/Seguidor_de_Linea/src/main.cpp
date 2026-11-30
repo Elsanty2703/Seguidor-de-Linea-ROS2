@@ -16,12 +16,12 @@ Motor motores[2];
 
 //Sensores
 Sensores sensores;
-int D2 = -250;
-int D3 = -150;
-int D4 = -50;
-int D5 = 50;
-int D6 = 150;
-int D7 = 250;
+int D2 = -200;
+int D3 = -120;
+int D4 = -40;
+int D5 = 40;
+int D6 = 120;
+int D7 = 200;
 
 //PID
 PID pid;
