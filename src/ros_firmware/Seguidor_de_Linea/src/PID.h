@@ -30,7 +30,7 @@ struct PID {
     int output;
 };
 
-void PID_init(PID* pid, float Kp, float Ki, float Kd);
+void PID_init(PID* pid, float Kp, float Ki, float Kd, float Ts);
 void PID_reset(PID* pid);
 
 void PID_setEnabled(PID* pid, bool value);
